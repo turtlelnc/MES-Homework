@@ -1,0 +1,18 @@
+# Local build products and workspace state
+/codex
+/codex-cpp
+/codex-self-test
+/.codex_cpp/
+/.codex-cpp/
+.DS_Store
+*.o
+__pycache__/
+/build/
+/build-miniweb-asan/
+/build-gitx/
+/codex-cpp.exe
+/codex-self-test.exe
+/build-libgit2/
+/build-default-git/
+/build-release/
+/dist/

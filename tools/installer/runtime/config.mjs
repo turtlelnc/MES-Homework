@@ -44,7 +44,7 @@ export function locations(
         : path.join(base, ".env")),
   };
 }
-export function prepareConfig(mode, paths) {
+export function prepareConfig(mode, paths, { allowNonLoopback = false } = {}) {
   fs.mkdirSync(paths.base, { recursive: true, mode: 0o700 });
   fs.mkdirSync(path.dirname(paths.config), { recursive: true, mode: 0o700 });
   let original = "";
@@ -103,6 +103,7 @@ export function prepareConfig(mode, paths) {
     throw new Error("APP_SECRET must contain at least 32 characters");
   if (
     mode === "local" &&
+    !allowNonLoopback &&
     !["127.0.0.1", "::1", "localhost"].includes(config.HOST)
   )
     throw new Error(

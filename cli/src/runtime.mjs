@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { createHash, createCipheriv, randomBytes } from "node:crypto";
+import { parseEnv } from "node:util";
 import { DatabaseSync } from "node:sqlite";
 import {
   locations,
@@ -11,7 +12,18 @@ import {
 export const packageRoot = path.resolve(import.meta.dirname, "../..");
 export const appPaths = locations("local");
 
-const settingsFile = () => path.join(appPaths.base, "msh.json");
+export const settingsFile = () => path.join(appPaths.base, "msh.json");
+
+/** 只读取用户显式写入的键，用于 msh config。 */
+export function readConfigValues() {
+  try {
+    const stat = fs.lstatSync(appPaths.config);
+    if (!stat.isFile() || stat.size > 1024 * 1024) return {};
+    return parseEnv(fs.readFileSync(appPaths.config, "utf8"));
+  } catch {
+    return {};
+  }
+}
 
 export function readSettings() {
   try {
@@ -34,7 +46,9 @@ export function writeSettings(patch) {
 
 /** 与 installer 共用同一份配置：APP_SECRET / DATA_DIR / HOST / PORT / NODE_ENV。 */
 export function loadConfig() {
-  const config = prepareConfig("local", appPaths);
+  // The CLI reads stored settings even when a previous --all left HOST=0.0.0.0;
+  // each start command passes the actual bind host and launch.mjs enforces it.
+  const config = prepareConfig("local", appPaths, { allowNonLoopback: true });
   const stored = readSettings();
   return {
     ...config,
@@ -46,6 +60,7 @@ export function loadConfig() {
 /** 修改配置文件中已有或新增的键，保留其余行与注释顺序。 */
 export function updateConfig(patch) {
   const file = appPaths.config;
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const original = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
   const lines = original.split(/\r?\n/);
   const pending = new Map(Object.entries(patch));
@@ -59,9 +74,28 @@ export function updateConfig(patch) {
   for (const [key, value] of pending)
     if (value !== undefined) next.push(`${key}=${value}`);
   const content =
-    next.filter((line, index) => line !== "" || index < next.length - 1).join("\n") + "\n";
+    next
+      .filter((line, index) => line !== "" || index < next.length - 1)
+      .join("\n") + "\n";
   const temp = `${file}.${randomBytes(6).toString("hex")}.tmp`;
   fs.writeFileSync(temp, content, { mode: 0o600 });
+  fs.renameSync(temp, file);
+}
+
+export function removeConfigKeys(keys) {
+  const file = appPaths.config;
+  if (!fs.existsSync(file)) return;
+  const wanted = new Set(keys);
+  const original = fs.readFileSync(file, "utf8");
+  const next = original
+    .split(/\r?\n/)
+    .filter((line) => {
+      const match = /^([A-Z0-9_]+)=/.exec(line.trim());
+      return !match || !wanted.has(match[1]);
+    })
+    .filter((line, index, all) => line !== "" || index < all.length - 1);
+  const temp = `${file}.${randomBytes(6).toString("hex")}.tmp`;
+  fs.writeFileSync(temp, `${next.join("\n")}\n`, { mode: 0o600 });
   fs.renameSync(temp, file);
 }
 
@@ -86,7 +120,11 @@ export function serverKey(config) {
 export function encryptSecret(config, text) {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", serverKey(config), iv);
-  const body = Buffer.concat([cipher.update(text), cipher.final(), cipher.getAuthTag()]);
+  const body = Buffer.concat([
+    cipher.update(text),
+    cipher.final(),
+    cipher.getAuthTag(),
+  ]);
   return [body.toString("base64"), iv.toString("base64")];
 }
 
@@ -145,7 +183,13 @@ export function openBrowser(url) {
 
 // 单一 stdin 读取器：交互终端与管道（printf "\\n\\n" | msh --code）都能工作。
 // readline 的 rl.close() 会结束整个 stdin，多个连续提问会卡住，因此自己按行分发。
-const input = { started: false, buffer: "", lines: [], waiters: [], raw: false };
+const input = {
+  started: false,
+  buffer: "",
+  lines: [],
+  waiters: [],
+  raw: false,
+};
 
 function startInput() {
   if (input.started) return;

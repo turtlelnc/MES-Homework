@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Codex.cpp Workspace</title>
+  <link rel="stylesheet" href="/vendor/katex.css">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/vendor/marked.umd.js" defer></script>
+  <script src="/vendor/katex.min.js" defer></script>
+  <script src="/math.js" defer></script>
+  <script src="/markdown.js" defer></script>
+  <script src="/plugin.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+
+<section id="host-login" hidden><form id="host-login-form"><h1>连接工作区</h1><label>用户名<input id="host-user" autocomplete="username" required></label><label>访问令牌<input id="host-token" type="password" autocomplete="current-password" required></label><button class="primary">登录</button><p id="host-login-error" role="alert"></p></form></section>
+<div id="workspace">
+  <button type="button" id="sidebar-backdrop" aria-label="关闭侧栏" tabindex="-1"></button>
+  <aside id="navigation-sidebar" class="sidebar" aria-label="工作区导航">
+    <a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span>Codex.cpp</a>
+    <section id="host-controls" hidden><label>项目<select id="host-project" aria-label="项目"></select></label><div class="host-actions"><button id="host-create">创建项目</button><button id="host-manage">协作</button></div><label>会话<select id="host-scope" aria-label="会话范围"><option value="shared">共同会话</option><option value="personal">个人会话</option></select></label><p id="host-jobs" role="status"></p><button id="host-logout">退出登录</button></section>
+    <button id="new-chat" class="nav-item"><span aria-hidden="true">＋</span> 新会话</button>
+    <div class="sidebar-heading"><span>工作区</span></div>
+    <div class="sidebar-workspace" title="当前工作目录"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3Z"/></svg><span id="sidebar-root-name">工作目录</span></div>
+    <nav id="projects" aria-label="会话"></nav>
+    <div id="plugin-sidebar"></div>
+    <details id="project-files" class="file-browser">
+      <summary>项目文件</summary>
+      <div class="files-actions"><button id="refresh-files" aria-label="刷新文件" title="刷新文件">刷新文件</button></div>
+      <div id="tree" aria-label="项目文件"></div>
+    </details>
+    <div class="sidebar-footer">
+      <span id="connection" role="status" data-state="pending">连接中</span>
+      <button type="button" id="retry-connection" hidden>重新连接</button>
+      <button id="settings-button" title="设置" aria-label="设置"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.6 2.3-2 .9-2.2-.7-2 3.5 1.6 1.7v2.6l-1.6 1.7 2 3.5 2.2-.7 2 .9L9 21h4l.6-2.3 2-.9 2.2.7 2-3.5-1.6-1.7v-2.6L19.8 9l-2-3.5-2.2.7-2-.9L13 3Z"/><circle cx="11" cy="12" r="3"/></svg></button>
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <div class="header-title">
+        <button id="sidebar-toggle" aria-label="显示或隐藏侧栏" aria-controls="navigation-sidebar" aria-expanded="true" aria-pressed="true" title="侧栏"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+        <h1 id="project-title">新会话</h1>
+      </div>
+      <div class="header-actions">
+        <span id="queue-state" class="status-pill" data-busy="false">就绪</span>
+        <button id="side-chat-toggle" aria-controls="side-panel" title="独立只读讨论，不打断主任务">侧聊</button>
+        <button type="button" id="terminal-toggle" aria-label="打开终端" title="终端"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 6 6 6-6 6M13 18h6"/></svg></button>
+        <button id="inspector-toggle" aria-label="显示或隐藏侧面板" aria-controls="workspace-inspector" aria-expanded="false" aria-pressed="false" title="侧面板"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg></button>
+      </div>
+    </header>
+    <div id="notice" role="status" hidden></div>
+
+    <div class="workspace-body no-inspector">
+      <section class="conversation" aria-label="对话">
+        <p id="history-status" role="status" hidden>当前显示最近的会话记录，较早的记录仍保留在本机。</p>
+        <div id="messages" aria-live="polite"></div>
+        <button type="button" id="jump-bottom" hidden>↓ 返回最新消息</button>
+
+        <div id="plugin-composer"></div>
+        <form id="composer">
+        <div id="design-mode" hidden><span id="design-label"></span><button type="button" id="design-exit">退出设计</button></div>
+        <div class="composer-input">
+          <div id="popover" role="menu" hidden></div>
+          <div id="slash-menu" role="listbox" aria-label="斜杠命令" hidden></div>
+          <label class="sr-only" for="prompt">任务内容</label>
+          <textarea id="prompt" aria-controls="slash-menu" aria-autocomplete="list" aria-expanded="false" rows="1" placeholder="描述你想构建、修改或修复的内容，输入 / 查看命令…" required maxlength="60000"></textarea>
+          <button type="button" id="stop-task" hidden>停止任务</button>
+          <button class="primary" id="send" aria-label="发送任务" title="发送（Enter）；运行中点击可停止">↑</button>
+        </div>
+        <div class="composer-footer">
+          <div class="workspace-context"><span id="environment-label">本机</span><span class="folder-context" title="当前工作目录"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3Z"/></svg><span id="root-name" class="root-name"></span></span></div>
+          <div class="composer-tools">
+            <button type="button" id="model-chip" class="chip" title="切换模型">模型</button>
+            <button type="button" id="permission-chip" class="chip" title="执行权限"></button>
+          </div>
+        </div>
+        </form>
+        <p class="keys">Enter 发送 · Shift+Enter 换行 · Esc 关闭菜单</p>
+      </section>
+
+      <aside id="workspace-inspector" class="inspector" aria-label="检查器">
+        <div class="tabs" role="group" aria-label="面板">
+          <button data-panel="side" aria-pressed="false">侧聊</button>
+          <button data-panel="code" aria-pressed="true">代码</button>
+          <button data-panel="changes" aria-pressed="false">变更<span id="diff-stat" class="diff-stat"></span></button>
+          <button data-panel="terminal" aria-pressed="false">终端</button>
+          <button type="button" id="inspector-close" aria-label="关闭检查器" title="关闭检查器（Esc）">×</button>
+        </div>
+
+        <section id="side-panel" class="panel side-chat" hidden aria-label="独立只读侧聊">
+          <p class="side-hint">独立只读讨论 · 主 Agent 继续工作。可读取代码，使用当前提供商，另计模型用量。</p>
+          <div id="side-messages" role="log" aria-label="侧聊记录"></div>
+          <p id="side-status" role="status"></p>
+          <form id="side-composer">
+            <label class="sr-only" for="side-prompt">侧聊问题</label>
+            <textarea id="side-prompt" rows="3" maxlength="16000" required placeholder="问个问题，不打断正在执行的任务…"></textarea>
+            <div class="side-actions"><button type="button" id="side-stop" hidden>停止侧聊</button><button class="primary" id="side-send">发送侧聊</button></div>
+          </form>
+        </section>
+        <div id="plugin-inspector"></div>
+        <section id="code-panel" class="panel">
+          <div id="file-view"><div class="none"><b>未打开文件</b>在左侧“项目文件”中选择一个文件，即可在这里查看和编辑</div></div>
+          <div id="editor" hidden>
+            <div class="editor-bar">
+              <span id="editor-path" class="editor-path"></span>
+              <span id="editor-state" class="editor-state"></span>
+              <button id="editor-reload" type="button" title="丢弃未保存的修改，重新读取磁盘内容">重新载入</button>
+              <button id="editor-save" type="button" class="primary" disabled title="保存（Ctrl/⌘+S）">保存</button>
+            </div>
+            <div class="editor-body">
+              <pre id="editor-gutter" class="editor-gutter" aria-hidden="true"></pre>
+              <div class="editor-stack">
+                <pre id="editor-hl" class="editor-hl" aria-hidden="true"></pre>
+                <textarea id="editor-text" class="editor-text" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" aria-label="文件内容"></textarea>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="changes-panel" class="panel" hidden>
+          <div id="pending-diff"></div>
+          <div class="panel-bar"><span>工作区相对 HEAD 的修改</span><button id="refresh-diff">刷新</button></div>
+          <div id="diff-view"><div class="none"><b>暂无变更</b>Codex 修改代码前，补丁差异会显示在这里，供你审阅后再应用</div></div>
+        </section>
+
+        <section id="terminal-panel" class="panel" hidden>
+          <div id="term" class="term"><span class="term-empty">命令的输出会显示在这里</span></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+
+<dialog id="workspace-settings" aria-labelledby="workspace-settings-title">
+  <div class="dialog-heading"><h2 id="workspace-settings-title">设置</h2><button id="workspace-settings-close" aria-label="关闭设置">×</button></div>
+  <div class="settings-layout">
+    <nav class="settings-nav" role="tablist" aria-label="设置分类" aria-orientation="vertical">
+      <button id="settings-general" role="tab" data-settings="general" aria-controls="settings-panel-general" aria-selected="true">常规</button>
+      <button id="settings-model" role="tab" data-settings="model" aria-controls="settings-panel-model" aria-selected="false" tabindex="-1">模型与上下文</button>
+      <button id="provider-button" role="tab" data-settings="providers" aria-controls="settings-panel-providers" aria-selected="false" tabindex="-1">模型提供商</button>
+      <button id="team-button" role="tab" data-settings="team" aria-controls="settings-panel-team" aria-selected="false" tabindex="-1" disabled>团队</button>
+      <button id="plugin-button" role="tab" data-settings="plugins" aria-controls="settings-panel-plugins" aria-selected="false" tabindex="-1">插件</button>
+      <button id="settings-about" role="tab" data-settings="about" aria-controls="settings-panel-about" aria-selected="false" tabindex="-1">关于与数据</button>
+    </nav>
+    <div class="settings-content">
+      <section id="settings-panel-general" role="tabpanel" aria-labelledby="settings-general" tabindex="0">
+        <h3>常规</h3><p class="settings-description">对话辅助功能。设置按当前账号和工作区保存，与 TUI 共用。</p>
+        <label class="preference"><span><strong>独立只读侧聊</strong><small>讨论时不打断主任务。手动提问会使用模型额度。</small></span><input type="checkbox" id="preference-side"></label>
+        <label class="preference"><span><strong>自动生成下一步建议</strong><small>在聊天界面空闲时生成；每个会话最多一次，会额外使用模型额度。默认关闭。</small></span><input type="checkbox" id="preference-suggestions"></label>
+        <p class="settings-description">关闭后停止对应的后台辅助任务，已有建议缓存保留。TUI 不会自动生成建议。</p>
+      </section>
+      <section id="settings-panel-model" role="tabpanel" aria-labelledby="settings-model" tabindex="0" hidden>
+        <h3>模型与上下文</h3><p class="settings-description">推理回传与推理强度是不同设置。模型和强度仍可在对话输入框中选择。</p>
+        <label class="preference"><span><strong>请求时携带已有推理</strong><small>无工具的 Chat 请求也回传提供商已有的历史推理，可能增加输入 token。下次任务生效。</small></span><input type="checkbox" id="preference-reasoning"></label>
+        <label class="preference"><span><strong>每轮 Agent 步数</strong><small>填写 1–512 或 unlimited。留空沿用服务启动设置，下次任务生效。</small></span><input type="text" id="preference-steps" maxlength="9" placeholder="启动设置" spellcheck="false" disabled></label>
+        <p class="settings-description">工具模式仍自动回传协议要求的历史推理，包括未调用工具的轮次。无法获取模型的隐藏思考链；Responses API 的原生推理项目保持原有处理方式。</p>
+      </section>
+      <section id="settings-panel-providers" role="tabpanel" aria-labelledby="provider-button" tabindex="0" hidden><h3>模型提供商</h3><div id="settings-providers"></div><p id="provider-error" role="alert"></p></section>
+      <section id="settings-panel-team" role="tabpanel" aria-labelledby="team-button" tabindex="0" hidden></section>
+      <section id="settings-panel-plugins" role="tabpanel" aria-labelledby="plugin-button" tabindex="0" hidden></section>
+      <section id="settings-panel-about" role="tabpanel" aria-labelledby="settings-about" tabindex="0" hidden><h3>关于与数据</h3><p>Codex.cpp · 以对话为中心的 Coding Agent</p><p class="settings-description">会话、提供商和辅助偏好保存在运行 Agent 的设备上。远程团队数据留在服务器；API 密钥不通过读取接口返回。</p><p class="settings-description">本地 TUI 使用 /settings 打开相同设置，使用 /update 管理更新。安装更新仍需明确确认。</p><p id="settings-location"></p></section>
+    </div>
+  </div>
+  <p id="preference-status" role="status" aria-live="polite"></p>
+</dialog>
+
+<template id="empty-state">
+  <div class="empty">
+    <h2>本地代码工作区</h2>
+    <p>描述你想构建、修改或修复的内容。文件、会话和模型调用都在这台机器上。</p>
+    <div class="starters" aria-label="开始任务">
+      <button type="button" class="starter" data-q="读懂这个项目的结构，指出入口文件和关键模块">读懂这个项目的结构</button>
+      <button type="button" class="starter" data-q="运行项目的测试，修复失败项并说明原因">跑一遍测试并修复失败</button>
+      <button type="button" class="starter" data-q="检查当前工作区的未提交改动，指出可能的风险">检查当前改动的风险</button>
+    </div>
+    <div class="sugg" aria-label="缓存的模型建议"></div>
+  </div>
+</template>
+
+<dialog id="device-login-dialog" aria-labelledby="device-login-title">
+  <div class="dialog-heading"><h2 id="device-login-title">登录 ChatGPT</h2><button type="button" id="device-login-close" aria-label="关闭登录窗口">×</button></div>
+  <p>在浏览器中打开下面的地址，登录后输入设备码。此过程不调用模型。</p>
+  <p><a id="device-login-url" href="https://auth.openai.com/codex/device" target="_blank" rel="noopener noreferrer">https://auth.openai.com/codex/device</a></p>
+  <label>设备码<input id="device-login-code" readonly placeholder="正在获取设备码…" autocomplete="off"></label>
+  <button type="button" id="device-login-copy" disabled>复制设备码</button>
+  <p id="device-login-status" role="status" aria-live="polite">正在发起登录…</p>
+  <pre id="device-login-details" hidden></pre>
+  <button type="button" id="device-login-stop">取消登录</button>
+</dialog>
+
+<dialog id="dialog">
+  <form id="dialog-form">
+    <div class="dialog-heading">
+      <h2 id="dialog-title"></h2>
+      <button type="button" id="dialog-close" aria-label="关闭">×</button>
+    </div>
+    <div id="dialog-body"></div>
+    <p id="dialog-error" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="dialog-cancel">取消</button>
+      <button id="dialog-submit" class="primary">确认</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="team-dialog" aria-labelledby="team-title">
+  <div class="dialog-heading"><div><h2 id="team-title">团队设置</h2><p id="team-subtitle"></p></div><button type="button" id="team-close" aria-label="关闭团队设置">×</button></div>
+  <div id="team-tabs" role="tablist" aria-label="团队设置"></div>
+  <div id="team-body" role="tabpanel" tabindex="0"></div>
+  <p id="team-error" role="alert"></p>
+</dialog>
+<dialog id="team-token-dialog" aria-labelledby="team-token-title">
+  <h2 id="team-token-title">保存访问令牌</h2><p>令牌只显示这一次，请保存到密码管理器。其他人可用它登录此账号。</p>
+  <label>访问令牌<input id="team-token" type="password" readonly autocomplete="off" spellcheck="false"></label>
+  <div class="actions"><button id="team-token-show" type="button" aria-pressed="false">显示令牌</button><button id="team-token-copy" type="button">复制令牌</button><button id="team-token-close" type="button" class="primary">已保存，关闭</button></div>
+  <p id="team-token-feedback" role="status"></p>
+</dialog>
+<dialog id="plugin-dialog" aria-labelledby="plugin-title">
+  <div class="dialog-heading"><h2 id="plugin-title">Plugin 模组</h2><button id="plugin-close" type="button" aria-label="关闭模组窗口">×</button></div>
+  <p>原生模组由服务启动者加载；更改加载项需要重启。</p>
+  <div id="plugin-services"></div>
+</dialog>
+</body>
+</html>

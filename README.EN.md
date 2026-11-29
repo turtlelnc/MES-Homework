@@ -1,7 +1,7 @@
 # Smart Campus Homework Analyzer · 校园作业分析
 
-[![Version](https://img.shields.io/badge/version-v0.2.2--rc3-2ea44f?style=flat)](https://github.com/turtlelnc/MES-Homework/releases)
-[![Build](https://img.shields.io/badge/build-26112202-0A84FF?style=flat)](https://github.com/turtlelnc/MES-Homework/releases)
+[![Version](https://img.shields.io/badge/version-v0.2.4--rc1-2ea44f?style=flat)](https://github.com/turtlelnc/MES-Homework/releases)
+[![Build](https://img.shields.io/badge/build-26112901-0A84FF?style=flat)](https://github.com/turtlelnc/MES-Homework/releases)
 [![Tests](https://img.shields.io/badge/tests-CI%20passing-brightgreen?style=flat&logo=githubactions&logoColor=white)](https://github.com/turtlelnc/MES-Homework/actions)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat)](LICENSE)
 [![Security](https://img.shields.io/badge/security-P0%2FP1%20fixed-success?style=flat)](SECURITY_REVIEW.md)
@@ -11,7 +11,7 @@
 [![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?style=flat&logo=nodedotjs&logoColor=white)](package.json)
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
-**v0.2.3-rc8** (build26112202) | MIT License
+**v0.2.4-rc1** (build26112901) | MIT License
 
 [中文](README.md) | English
 
@@ -21,9 +21,22 @@ Smart Campus Homework Analyzer: upload homework, AI grades it; teacher review tu
 
 This is a full-stack version that can run on school or personal servers. Accounts, schools, students, knowledge bases, homework, OCR, teacher review, mistake notebooks, exam papers, parent dashboards, and AI teaching analysis all use persistent data.
 
-## v0.2.3-rc8 (build26112202)
+## v0.2.4-rc1 (build26112901)
 
-School creation now requires a one-time invite code (one code per school, consumed on registration; a fresh deployment issues a bootstrap code on first start), so students can no longer open schools on their own. The per-request model output limit rises from 8192 to 214K so long submissions finish grading instead of being truncated. Adds question grades, a left chapter directory, independent question figures, teacher metrics, automatic student matching, and parent date filters with comparable-paper growth and cohort levels. Removes OAuth, the parent reviewed-work counter and subject-performance sections. See [release notes](docs/releases/v0.2.3-rc8.md) for definitions and upgrade limits. API keys are the supported model connection.
+Codex.cpp is now fully embedded in MES-Homework: the C++ source ships with the repository and npm package, while `msh` downloads and SHA-256-verifies the matching single-file precompiled CLI from Codex.cpp GitHub Releases, preserving all original terminal, web, multiplayer, plugin and update features. New commands: `msh codexcpp` (`cxcpp` / `tccodex` / `ccpp` aliases) launches the original CLI; `msh lwc` / `cwc` / `awc` start MES-Homework and the Codex.cpp WebUI together on port 12306 (`/codexcpp`); `msh codexcpp serve [cf|all]` runs the multiplayer server; `msh install codexcpp` updates Codex.cpp independently; `msh black` and `msh protect` add an IP blacklist and DDoS/CC rate limits; `msh config` lets Codex.cpp change local settings except `APP_SECRET`, `DATA_DIR` and `NODE_ENV`. A leading `--` or `-` is now optional on every `msh` command. See [release notes](docs/releases/v0.2.4-rc1.md) for details.
+
+### Codex.cpp integration
+
+```bash
+msh lwc --root .          # local MES-Homework + Codex.cpp WebUI
+msh cwc --root .          # cloudflared tunnel + Codex.cpp WebUI
+msh awc --root .          # all interfaces + Codex.cpp WebUI
+msh codexcpp web --root . # original web command (default 8765)
+msh codexcpp serve        # Codex.cpp multiplayer server
+msh install codexcpp      # check and update embedded Codex.cpp
+```
+
+After `msh lwc`, open `http://127.0.0.1:12306` (MES-Homework), `/status` (server status) and `/codexcpp` (Codex.cpp WebUI). Because `cwc` / `awc` expose the port to a tunnel or the LAN, `/codexcpp` requires a teacher or school-admin MES-Homework login there; `lwc` stays on loopback and needs no extra login. For original commands, replace `./codex-cpp` with `msh codexcpp`; all remaining arguments are passed through unchanged.
 
 ## What's New in v0.2.1 (since v0.2.1-rc1)
 

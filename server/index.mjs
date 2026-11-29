@@ -105,6 +105,8 @@ import {
 } from "./model-access.mjs";
 import { normalizeDirectReview } from "./grading.mjs";
 import { registerStatusPage } from "./status-page.mjs";
+import { installTrafficGuards } from "./traffic-guards.mjs";
+import { registerCodexCppProxy } from "./codexcpp-proxy.mjs";
 
 const configuredSecret = process.env.APP_SECRET;
 if (
@@ -180,6 +182,10 @@ const uploadAdmission = createUploadAdmission(db, data, { pressure });
 const app = express();
 const requestMetrics = createRequestMetrics();
 app.disable("x-powered-by");
+const trafficGuards = installTrafficGuards(app, {
+  settingsFile:
+    process.env.MSH_SETTINGS_FILE || path.join(path.dirname(data), "msh.json"),
+});
 app.use("/api", requestAdmission());
 app.use("/api", requestScope);
 app.use("/api", (req, res, next) => {
@@ -201,6 +207,12 @@ if (process.env.TRUST_PROXY_HOPS) {
   const hops = Number(process.env.TRUST_PROXY_HOPS);
   if (Number.isSafeInteger(hops) && hops > 0) app.set("trust proxy", hops);
 }
+// Mounted before the JSON parser so Codex.cpp receives the original request
+// body and its own protocol limits apply.
+const codexcpp = registerCodexCppProxy(app, {
+  upstream: process.env.CODEXCPP_URL,
+  authorize: codexcppAuthorized,
+});
 app.use(limitJsonBodies());
 app.use(express.json({ limit: "2mb" }));
 app.use(
@@ -275,6 +287,19 @@ const parseCookies = (req) =>
       .filter(Boolean)
       .map((v) => v.trim().split(/=(.*)/s).slice(0, 2)),
   );
+// Codex.cpp local mode auto-authenticates. Only expose its WebUI beyond
+// loopback when the caller already holds a valid MES-Homework session.
+function codexcppAuthorized(req) {
+  if (process.env.CODEXCPP_REQUIRE_AUTH !== "1") return true;
+  const sid = parseCookies(req).sc_session;
+  if (!sid) return false;
+  const user = db
+    .prepare(
+      "SELECT u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?",
+    )
+    .get(sid, iso());
+  return user?.role === "teacher";
+}
 function auth(req, res, next) {
   const sid = parseCookies(req).sc_session;
   const u =
@@ -2824,7 +2849,14 @@ app.post(
     }
   },
 );
-registerStatusPage(app, { db, dataDir: data });
+registerStatusPage(app, {
+  db,
+  dataDir: data,
+  extraComponents: () => (codexcpp ? [codexcpp.component()] : []),
+});
+app.get("/favicon.ico", (_req, res) =>
+  res.redirect(302, "/favicon.svg"),
+);
 if (fs.existsSync(path.join(root, "dist"))) {
   app.use(express.static(path.join(root, "dist")));
   app.get("/{*path}", (_q, r) =>
@@ -2865,6 +2897,7 @@ server.listen(port, host, () =>
 recognitionQueue.start();
 installLifecycle(server, () => {
   cancelRequests();
+  trafficGuards.stop();
   recognitionQueue.stop();
   deepseekFiles.stop();
   tiledUploads.stop();

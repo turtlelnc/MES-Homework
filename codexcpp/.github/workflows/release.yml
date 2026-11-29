@@ -1,0 +1,130 @@
+name: Single-file release
+on:
+  push:
+    tags: ['v*']
+    branches: ['feat/tui-team-single-file-release']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  binaries:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, platform: windows-x86, cmake_arch: Win32, binary: build-release/Release/codex-cpp.exe, ext: .exe}
+          - {os: windows-2022, platform: windows-x64, cmake_arch: x64, binary: build-release/Release/codex-cpp.exe, ext: .exe}
+          - {os: windows-11-arm, platform: windows-arm64, cmake_arch: ARM64, binary: build-release/Release/codex-cpp.exe, ext: .exe}
+          - {os: macos-15-intel, platform: macos-x64, cmake_arch: x86_64, binary: build-release/codex-cpp, ext: ''}
+          - {os: macos-15, platform: macos-arm64, cmake_arch: arm64, binary: build-release/codex-cpp, ext: ''}
+          - {os: ubuntu-22.04, platform: linux-x64, binary: build-release/codex-cpp, ext: ''}
+          - {os: ubuntu-24.04-arm, platform: linux-arm64, binary: build-release/codex-cpp, ext: ''}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Windows (static CRT and system TLS)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cmake -S . -B build-release -A ${{ matrix.cmake_arch }} 2>&1 | tee release-build.log
+          cmake --build build-release --config Release --target codex-cpp --parallel 2 2>&1 | tee -a release-build.log
+      - name: Build macOS (static TLS with system certificate trust)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          sh scripts/build-macos-openssl.sh '${{ matrix.cmake_arch }}' "$PWD/openssl-release" 2>&1 | tee release-build.log
+          PKG_CONFIG_PATH="$PWD/openssl-release/lib/pkgconfig" PKG_CONFIG_LIBDIR="$PWD/openssl-release/lib/pkgconfig" cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=${{ matrix.cmake_arch }} -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DOPENSSL_ROOT_DIR="$PWD/openssl-release" -DOPENSSL_INCLUDE_DIR="$PWD/openssl-release/include" -DOPENSSL_SSL_LIBRARY="$PWD/openssl-release/lib/libssl.a" -DOPENSSL_CRYPTO_LIBRARY="$PWD/openssl-release/lib/libcrypto.a" 2>&1 | tee -a release-build.log
+          cmake --build build-release --target codex-cpp --parallel 2 2>&1 | tee -a release-build.log
+          strip build-release/codex-cpp
+          codesign --force --sign - build-release/codex-cpp
+      - name: Build Linux (static musl, TLS and embedded sandbox)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: docker run --rm -v "$PWD:/src" -w /src alpine:3.22 sh scripts/build-linux-release.sh 2>&1 | tee release-build.log
+      - name: Build and verify Linux native-plugin variant
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
+          sudo apt-get update && sudo apt-get install -y libssl-dev
+          cmake -S . -B build-native-release -DCMAKE_BUILD_TYPE=Release -DCODEX_BWRAP_EXECUTABLE="$PWD/build-release/bwrap" -DCODEX_EXTRA_LICENSE_FILES="$PWD/build-release/bwrap-COPYING"
+          cmake --build build-native-release --target codex-cpp plugin-demo --parallel 2
+          strip build-native-release/codex-cpp
+          node tests/runtime_dependencies.cjs build-native-release/codex-cpp native
+          node tests/standalone_test.cjs build-native-release/codex-cpp
+          node tests/plugin_integration.cjs build-native-release/codex-cpp build-native-release/plugin-demo/plugin.json
+          node tests/plugin_creator_test.cjs build-native-release/codex-cpp
+      - name: Verify standalone executable
+        shell: bash
+        run: |
+          node tests/standalone_test.cjs '${{ matrix.binary }}' 2>&1 | tee -a release-build.log
+          node tests/runtime_dependencies.cjs '${{ matrix.binary }}' 2>&1 | tee -a release-build.log
+          CODEX_TEST_EMBEDDED_ASSETS=1 node tests/native_smoke.cjs '${{ matrix.binary }}' 2>&1 | tee -a release-build.log
+          node tests/direct_team_test.cjs '${{ matrix.binary }}' 2>&1 | tee -a release-build.log
+          node tests/miniweb_test.cjs '${{ matrix.binary }}' 2>&1 | tee -a release-build.log
+      - name: Verify Creator on native macOS and Windows executables
+        if: runner.os != 'Linux'
+        shell: bash
+        env:
+          CREATOR_TEST_CMAKE_ARCH: ${{ matrix.cmake_arch }}
+        run: node tests/plugin_creator_test.cjs '${{ matrix.binary }}'
+      - name: Verify Linux embedded sandbox and team workflow
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
+          node tests/team_service_test.cjs '${{ matrix.binary }}' 2>&1 | tee -a release-build.log
+          node tests/tui_team_test.cjs '${{ matrix.binary }}' 2>&1 | tee -a release-build.log
+          node tests/team_remote_tui_test.cjs '${{ matrix.binary }}' 2>&1 | tee -a release-build.log
+          node tests/review_regressions.cjs '${{ matrix.binary }}' 2>&1 | tee -a release-build.log
+      - name: Prepare download
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp '${{ matrix.binary }}' 'dist/codex-cpp-${{ matrix.platform }}${{ matrix.ext }}'
+          if [ '${{ runner.os }}' = Linux ]; then cp build-native-release/codex-cpp 'dist/codex-cpp-${{ matrix.platform }}-native'; fi
+      - name: Verify POSIX archive on its native platform
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir packaging-check
+          cp '${{ matrix.binary }}' 'packaging-check/codex-cpp-${{ matrix.platform }}'
+          node scripts/package-posix-release.cjs packaging-check '${{ matrix.platform }}'
+          if [ '${{ runner.os }}' = Linux ]; then cp build-native-release/codex-cpp 'packaging-check/codex-cpp-${{ matrix.platform }}-native'; node scripts/package-posix-release.cjs packaging-check '${{ matrix.platform }}-native'; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codex-cpp-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+      - name: Explain failures
+        if: failure()
+        shell: bash
+        run: |
+          tail -n 100 release-build.log >> "$GITHUB_STEP_SUMMARY"
+          node -e 'const fs=require("fs");const lines=fs.readFileSync("release-build.log","utf8").split(/\r?\n/);for(const line of lines.filter(s=>s.trim()).slice(-10).concat(lines.filter(s=>!/^\s*\d+\s*\|/.test(s)&&/error:|CMake Error|ERROR:|error C[0-9]|error LNK|cannot find|undefined reference|AssertionError|fatal error/i.test(s)).slice(-10)))console.log("::error::"+line.replaceAll("%","%25"));'
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: binaries
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish verified binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/package-posix-release.cjs dist
+          cd dist
+          test "$(find . -maxdepth 1 -type f -name 'codex-cpp-*' | wc -l)" -eq 15
+          sha256sum codex-cpp-* > SHA256SUMS.txt
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" --repo "$GITHUB_REPOSITORY" --title "Codex.cpp $GITHUB_REF_NAME" --notes-file ../docs/RELEASE_NOTES.md --verify-tag codex-cpp-* SHA256SUMS.txt DOWNLOADS_SHA256SUMS.txt

@@ -22,7 +22,10 @@ export function cloudflaredPath() {
     { encoding: "utf8" },
   );
   if (probe.status === 0) {
-    const first = probe.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0];
+    const first = probe.stdout
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)[0];
     if (first && fs.existsSync(first)) return first;
   }
   return null;
@@ -93,7 +96,9 @@ function run(command, args, options = {}) {
 function capture(command, args) {
   const result = spawnSync(command, args, { encoding: "utf8" });
   if (result.status !== 0)
-    throw new Error((result.stderr || result.stdout || "").trim() || "命令失败");
+    throw new Error(
+      (result.stderr || result.stdout || "").trim() || "命令失败",
+    );
   return result.stdout;
 }
 
@@ -105,9 +110,14 @@ export async function configureTunnel(t, port) {
   const binary = await installCloudflared(t);
   process.stdout.write(`${t("cf.loginHint")}\n`);
   await run(binary, ["tunnel", "login"]);
-  const domain = (await prompt(`${t("cf.askDomain")}: `)).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const domain = (await prompt(`${t("cf.askDomain")}: `))
+    .replace(/^https?:\/\//, "")
+    .replace(/\/.*$/, "");
   if (!domain) throw new Error(t("cf.askDomain"));
-  const name = `msh-${domain.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`.slice(0, 60);
+  const name = `msh-${domain.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`.slice(
+    0,
+    60,
+  );
   let tunnelId;
   try {
     const listed = capture(binary, ["tunnel", "list", "--output", "json"]);
@@ -115,10 +125,20 @@ export async function configureTunnel(t, port) {
     if (found) tunnelId = found.id;
   } catch {}
   if (!tunnelId) {
-    const created = capture(binary, ["tunnel", "create", "--output", "json", name]);
+    const created = capture(binary, [
+      "tunnel",
+      "create",
+      "--output",
+      "json",
+      name,
+    ]);
     tunnelId = JSON.parse(created).id;
   }
-  const credentials = path.join(os.homedir(), ".cloudflared", `${tunnelId}.json`);
+  const credentials = path.join(
+    os.homedir(),
+    ".cloudflared",
+    `${tunnelId}.json`,
+  );
   fs.mkdirSync(cloudflaredConfig(), { recursive: true, mode: 0o700 });
   const file = path.join(cloudflaredConfig(), "config.yml");
   fs.writeFileSync(
@@ -158,14 +178,27 @@ export function readTunnelConfig() {
   return domain && tunnel ? { file, domain, tunnel } : null;
 }
 
-/** 前台运行隧道，Ctrl+C 一并结束。 */
-export function startTunnel(t) {
+function configForPort(config, port) {
+  if (!port) return config.file;
+  const text = fs.readFileSync(config.file, "utf8");
+  const rewritten = text.replace(
+    /^(\s*(?:-\s*)?service:\s*)https?:\/\/\S+.*$/gm,
+    `$1http://127.0.0.1:${port}`,
+  );
+  const file = path.join(cloudflaredConfig(), "runtime.yml");
+  fs.writeFileSync(file, rewritten, { mode: 0o600 });
+  return file;
+}
+
+/** 前台运行隧道，Ctrl+C 一并结束。port 用于临时覆盖 ingress 目标。 */
+export function startTunnel(t, { port } = {}) {
   const binary = cloudflaredPath();
   if (!binary) throw new Error(t("cf.missing"));
   const config = readTunnelConfig();
   if (!config) throw new Error(t("cf.missing"));
+  const file = configForPort(config, port);
   process.stdout.write(`${t("cf.startingTunnel")} (${config.domain})\n`);
-  return spawn(binary, ["--config", config.file, "tunnel", "run"], {
+  return spawn(binary, ["--config", file, "tunnel", "run"], {
     stdio: "inherit",
   });
 }

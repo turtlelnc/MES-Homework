@@ -1,0 +1,10 @@
+<!doctype html><style>
+body{margin:0}.parent{margin:5px}p{margin:20px 0}
+.positioned{position:relative;width:200px;height:80px;padding:10px}.static{margin:10px}.absolute{position:absolute;left:0;top:0;width:20px;height:20px}
+.inline-cb{position:relative}
+.clip-group{overflow:hidden}.opacity-group{opacity:.5}
+.flex{display:flex;width:20px}.item{flex:1 1 100px}
+</style><div class="parent"><p>Collapsing margins</p></div>
+<div class="positioned"><div class="static"><span class="inline-cb"><span class="absolute"></span></span></div></div>
+<div class="flex"><div class="item">Unbreakablecontent</div></div>
+<div class="positioned"><div class="clip-group"><div class="opacity-group"><div class="absolute"></div></div></div></div>

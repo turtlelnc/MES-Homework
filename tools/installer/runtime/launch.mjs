@@ -168,12 +168,31 @@ async function main() {
     force.unref();
   };
   try {
-    const config = prepareConfig(mode, paths);
-    let port = Number(config.PORT);
+    const hostOverride = process.env.MSH_HOST;
+    const config = prepareConfig(mode, paths, {
+      allowNonLoopback: mode === "local" && Boolean(hostOverride),
+    });
+    if (hostOverride) {
+      if (
+        !["127.0.0.1", "::1", "localhost", "0.0.0.0", "::"].includes(
+          hostOverride,
+        )
+      )
+        throw new Error("MSH_HOST must be a loopback or all-interfaces address");
+      config.HOST = hostOverride;
+    }
+    const requestedPort = process.env.MSH_PORT
+      ? Number(process.env.MSH_PORT)
+      : Number(config.PORT);
+    if (!Number.isInteger(requestedPort) || requestedPort < 1 || requestedPort > 65535)
+      throw new Error("MSH_PORT must be 1..65535");
+    let port = requestedPort;
     try {
       port = await unusedPort(port, config.HOST);
     } catch (error) {
       if (mode !== "local" || error.code !== "EADDRINUSE") throw error;
+      if (process.env.MSH_PORT_STRICT === "1")
+        throw new Error(`Port ${requestedPort} is already in use`);
       port = await unusedPort(0, "127.0.0.1");
     }
     const url = `http://127.0.0.1:${port}`;
@@ -210,6 +229,7 @@ async function main() {
         controlPort: server.address().port,
         token,
         url,
+        codexcppUrl: process.env.CODEXCPP_URL || "",
       }),
       { mode: 0o600 },
     );

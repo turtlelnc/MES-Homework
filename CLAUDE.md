@@ -28,6 +28,7 @@ Two deployables share one runtime:
 
 - **Web app**: `server/index.mjs` is the composition root — reads env, opens `node:sqlite`, runs `migrateDatabase(db, {schemaSql})` before serving, mounts route modules through `register*(app, ctx)`, and serves the built `dist/` as static files. `src/` is the React SPA; `src/main.tsx` holds the shell and the same-page workspaces (chapters mount on first visit and stay mounted).
 - **CLI package** (`cli/`, published as `@turtlelnc/msh` and `@turtlelnc/mes-homework`): `cli/src/cli.mjs` dispatches commands and reuses `tools/installer/runtime/` (`locations`, `prepareConfig`, `launch.mjs`) so it manages the same data directory as the native installers. The admin console (`cli/src/admin.mjs`) and MCP server (`cli/src/mcp.mjs`) operate on the same SQLite file.
+- **Codex.cpp integration**: `codexcpp/` is vendored upstream source (MIT, sync notes in `codexcpp/VENDOR.md`). `cli/src/codexcpp.mjs` downloads and SHA-256-verifies the matching precompiled release per platform, launches the CLI, and runs `serve`. `msh lwc/cwc/awc` start MES on 12306 and mount the Codex WebUI at `/codexcpp` through `server/codexcpp-proxy.mjs`; non-local modes require a teacher/admin `sc_session`. `msh black` / `msh protect` write `msh.json`; `server/traffic-guards.mjs` reloads it every 2 seconds. `msh config` and the `msh-config` Codex skill edit non-critical settings.
 
 Data model and migration:
 

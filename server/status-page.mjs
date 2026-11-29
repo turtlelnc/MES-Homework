@@ -5,7 +5,7 @@ const DAY = 86400000;
 const HISTORY_DAYS = 14;
 
 // 公开状态页：不登录即可查看，只暴露「服务是否正常」，不返回任何账号或学生数据。
-export function registerStatusPage(app, { db, dataDir }) {
+export function registerStatusPage(app, { db, dataDir, extraComponents }) {
   const startedAt = Date.now();
   const storageOk = () => {
     try {
@@ -119,6 +119,8 @@ export function registerStatusPage(app, { db, dataDir }) {
         ok: model,
       },
     ];
+    if (typeof extraComponents === "function")
+      components.push(...extraComponents());
     const rows = history(failedDays);
     return {
       ok: components.every((component) => component.ok),

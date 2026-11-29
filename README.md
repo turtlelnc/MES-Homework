@@ -1,7 +1,7 @@
 # 校园作业分析 · Smart Campus Homework Analyzer
 
-[![Version](https://img.shields.io/badge/version-v0.2.2--rc3-2ea44f?style=flat)](https://github.com/turtlelnc/MES-Homework/releases)
-[![Build](https://img.shields.io/badge/build-26112202-0A84FF?style=flat)](https://github.com/turtlelnc/MES-Homework/releases)
+[![Version](https://img.shields.io/badge/version-v0.2.4--rc1-2ea44f?style=flat)](https://github.com/turtlelnc/MES-Homework/releases)
+[![Build](https://img.shields.io/badge/build-26112901-0A84FF?style=flat)](https://github.com/turtlelnc/MES-Homework/releases)
 [![Tests](https://img.shields.io/badge/tests-CI%20passing-brightgreen?style=flat&logo=githubactions&logoColor=white)](https://github.com/turtlelnc/MES-Homework/actions)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat)](LICENSE)
 [![Security](https://img.shields.io/badge/security-P0%2FP1%20fixed-success?style=flat)](SECURITY_REVIEW.md)
@@ -11,7 +11,7 @@
 [![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?style=flat&logo=nodedotjs&logoColor=white)](package.json)
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
-**v0.2.3-rc8**（build26112202）｜ MIT License
+**v0.2.4-rc1**（build26112901）｜ MIT License
 
 [English](README.EN.md) | 中文
 
@@ -21,9 +21,22 @@
 
 这是可在学校或个人服务器运行的全栈版本。账户、学校、学生、知识库、作业、OCR、教师复核、错题本、试卷、家长看板与 AI 教学分析均使用持久化数据。
 
-## v0.2.3-rc8（build26112202）
+## v0.2.4-rc1（build26112901）
 
-学校注册改为一次性开通码（一码一校、注册即核销，全新部署首次启动自动签发引导码），杜绝学生自行开设“学校”；单次批改的模型输出上限由 8192 提高到 214K，避免长答卷批改未完成即被截断。左侧操作目录与字体层级、逐题五档等级、独立图题组卷、教师数据看板、卷面姓名自动匹配、家长周/日期筛选及成长与同类试卷比较。家长端移除“已复核作业”指标和学科表现；OAuth 已移除。完整口径与升级注意事项见 [版本说明](docs/releases/v0.2.3-rc8.md)。
+本次更新把 Codex.cpp 完整内嵌到 MES-Homework：C++ 源码随仓库与 npm 包发布，`msh` 按平台从 Codex.cpp GitHub Releases 下载并校验单文件预编译 CLI，保留原版全部终端、网页、多人协作、插件与更新功能。新增 `msh codexcpp`（别名 `cxcpp` / `tccodex` / `ccpp`）启动原版 CLI；`msh lwc` / `cwc` / `awc` 在 12306 端口同时启动 MES-Homework 与 Codex.cpp WebUI（`/codexcpp`）；`msh codexcpp serve [cf|all]` 启动多人服务器；`msh install codexcpp` 独立更新 Codex.cpp；`msh black` 与 `msh protect` 提供 IP 黑名单和防 DDoS/CC 限流；`msh config` 允许 Codex.cpp 通过技能修改除 `APP_SECRET`、`DATA_DIR`、`NODE_ENV` 外的本地配置。所有 `msh` 命令前的 `--`、`-` 均可省略。完整说明见 [版本说明](docs/releases/v0.2.4-rc1.md)。
+
+### Codex.cpp 集成命令
+
+```bash
+msh lwc --root .          # 本机：MES-Homework + Codex.cpp WebUI
+msh cwc --root .          # cloudflared 隧道 + Codex.cpp WebUI
+msh awc --root .          # 全部网卡 + Codex.cpp WebUI
+msh codexcpp web --root . # 原版 web 命令（默认 8765）
+msh codexcpp serve        # Codex.cpp 多人服务器
+msh install codexcpp      # 检查并更新内嵌 Codex.cpp
+```
+
+`msh lwc` 后访问 `http://127.0.0.1:12306`（MES-Homework 本体）、`/status`（服务器状态）与 `/codexcpp`（Codex.cpp WebUI）。`cwc` / `awc` 会把端口暴露到隧道或局域网，因此 `/codexcpp` 要求先以教师/学校管理员账号登录 MES-Homework；`lwc` 仅监听回环地址，不需要额外登录。原版命令只需把 `./codex-cpp` 换成 `msh codexcpp`，其余参数原样传递。
 
 ## v0.2.1 新增（v0.2.1-rc1 起）
 

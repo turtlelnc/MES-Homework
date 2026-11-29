@@ -1,0 +1,13 @@
+Codex.cpp statically includes libgit2 (GPLv2 with linking exception) and
+libcurl (curl license). Full upstream license texts follow below.
+Linux releases include OpenSSL (Apache-2.0) and bubblewrap (LGPL-2.0-or-later).
+The pinned source URLs and build instructions are in CMakeLists.txt and
+.github/workflows/release.yml. The embedded bubblewrap is an unmodified,
+separate executable extracted at runtime; it is not linked into Codex.cpp.
+Use --licenses to display these notices from the single-file executable.
+
+WebUI Markdown parsing includes Marked 18.1.3 (MIT). Its license is included below.
+The pinned vendored source and npm integrity are recorded in web/vendor/README.md.
+
+WebUI math layout includes KaTeX 0.19.1 (MIT), with offline WOFF2 fonts.
+Its MIT license is included below.

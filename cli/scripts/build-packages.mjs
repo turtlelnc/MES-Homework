@@ -22,6 +22,7 @@ const APP_DIRS = [
   "shared",
   "cli",
   "dist",
+  "codexcpp",
   "tools/ops",
   "tools/installer/runtime",
 ];
