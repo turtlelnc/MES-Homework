@@ -23,7 +23,7 @@
 
 ## 快速开启
 
-我们推荐您使用Node.js版本，目前已推送至npm（https://www.npmjs.com/package/@turtlelnc/msh），您可以在已安装Node.js的机器上的终端中运行 `npm install -g @turtlelnc/msh` 快速安装。
+我们推荐您使用Node.js版本，目前已推送至npm（ https://www.npmjs.com/package/@turtlelnc/msh ），您可以在已安装Node.js的机器上的终端中运行 `npm install -g @turtlelnc/msh` 快速安装。
 
 ## v0.2.4-rc1（build26112901）
 
