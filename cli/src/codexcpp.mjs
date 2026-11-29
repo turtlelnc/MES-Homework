@@ -350,8 +350,19 @@ export function launchCodexcpp(t, args) {
           cwd: process.cwd(),
           env: codexcppEnv(),
         });
-        child.on("error", reject);
-        child.on("exit", (code) => resolve(code ?? 0));
+        const onTerm = () => {
+          if (child.exitCode === null) child.kill("SIGTERM");
+        };
+        process.once("SIGTERM", onTerm);
+        const finish = (callback) => (value) => {
+          process.off("SIGTERM", onTerm);
+          callback(value);
+        };
+        child.on("error", finish(reject));
+        child.on(
+          "exit",
+          finish((code) => resolve(code ?? 0)),
+        );
       }),
   );
 }
