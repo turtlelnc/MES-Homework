@@ -21,9 +21,13 @@
 
 这是可在学校或个人服务器运行的全栈版本。账户、学校、学生、知识库、作业、OCR、教师复核、错题本、试卷、家长看板与 AI 教学分析均使用持久化数据。
 
+## 快速开启
+
+我们推荐您使用Node.js版本，目前已推送至npm（https://www.npmjs.com/package/@turtlelnc/msh），您可以在已安装Node.js的机器上的终端中运行 `npm install -g @turtlelnc/msh` 快速安装。
+
 ## v0.2.4-rc1（build26112901）
 
-本次更新把 Codex.cpp 完整内嵌到 MES-Homework：C++ 源码随仓库与 npm 包发布，`msh` 按平台从 Codex.cpp GitHub Releases 下载并校验单文件预编译 CLI，保留原版全部终端、网页、多人协作、插件与更新功能。新增 `msh codexcpp`（别名 `cxcpp` / `tccodex` / `ccpp`）启动原版 CLI；`msh lwc` / `cwc` / `awc` 在 12306 端口同时启动 MES-Homework 与 Codex.cpp WebUI（`/codexcpp`）；`msh codexcpp serve [cf|all]` 启动多人服务器；`msh install codexcpp` 独立更新 Codex.cpp；`msh black` 与 `msh protect` 提供 IP 黑名单和防 DDoS/CC 限流；`msh config` 允许 Codex.cpp 通过技能修改除 `APP_SECRET`、`DATA_DIR`、`NODE_ENV` 外的本地配置。所有 `msh` 命令前的 `--`、`-` 均可省略。完整说明见 [版本说明](docs/releases/v0.2.4-rc1.md)。
+本次更新把 Codex.cpp 完整内嵌到 MES-Homework：C++ 源码随仓库与 npm 包发布，`msh` 按平台从 Codex.cpp GitHub Releases 下载并校验单文件预编译 CLI，保留原版全部终端、网页、多人协作、插件与更新功能。新增 `msh codexcpp`（别名 `cxcpp` / `tccodex` / `ccpp`）启动原版 CLI；`msh lwc` / `cwc` / `awc` 在 12306 端口同时启动 MES-Homework 与 Codex.cpp WebUI（`/codexcpp`）；`msh codexcpp serve [cf|all]` 启动多人服务器；`msh install codexcpp` 独立更新 Codex.cpp；`msh black` 与 `msh protect` 提供 IP 黑名单和防 DDoS/CC 限流；`msh config` 允许 Codex.cpp 通过技能修改除 `APP_SECRET`、`DATA_DIR`、`NODE_ENV` 外的本地配置。所有 `msh` 命令前的 `--`、`-` 均可省略。本次更新已在 Windows Subsystem of Linux (WSL3, with ununtu 26) 上进行构建与初步验证。完整说明见 [版本说明](docs/releases/v0.2.4-rc1.md)。
 
 ### Codex.cpp 集成命令
 
