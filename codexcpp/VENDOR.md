@@ -24,3 +24,7 @@ tar -C /path/to/Codex.cpp --exclude=.git -cf - . | tar -C codexcpp -xf -
 Then update the commit line above. The MES-specific integration lives outside
 this directory: `cli/src/codexcpp.mjs`, `server/codexcpp-proxy.mjs` and the
 `msh-config` skill under `cli/assets/codex-skills/`.
+
+The npm package excludes `tests/`, `examples/`, `.github/` and `miniweb/test/`
+to keep the published tarball small and avoid shipping upstream test fixtures.
+The git snapshot keeps them complete for reference and upstream test runs.

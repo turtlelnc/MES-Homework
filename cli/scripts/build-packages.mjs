@@ -2,9 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../..",
+);
 const out = path.join(root, ".npm-packages");
-const app = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const app = JSON.parse(
+  fs.readFileSync(path.join(root, "package.json"), "utf8"),
+);
 const version = app.version;
 
 // 运行时真正需要的依赖；React/图表等只用于构建 dist，不装进全局 CLI。
@@ -22,17 +27,33 @@ const APP_DIRS = [
   "shared",
   "cli",
   "dist",
-  "codexcpp",
   "tools/ops",
   "tools/installer/runtime",
 ];
+// Upstream test fixtures include a self-signed localhost key and are not
+// needed at runtime; keep them in git but out of the published tarball.
+const CODEXCPP_PACKAGE_EXCLUDE = [
+  "tests",
+  "examples",
+  ".github",
+  path.join("miniweb", "test"),
+];
 
-function copyDir(relative) {
+function copyDir(relative, exclude = []) {
   const source = path.join(root, relative);
-  if (!fs.existsSync(source)) throw new Error(`缺少 ${relative}，请先 npm run build`);
+  if (!fs.existsSync(source))
+    throw new Error(`缺少 ${relative}，请先 npm run build`);
   const target = path.join(out, "msh", relative);
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.cpSync(source, target, { recursive: true });
+  fs.cpSync(source, target, {
+    recursive: true,
+    filter: (file) => {
+      const local = path.relative(source, file);
+      return !exclude.some(
+        (item) => local === item || local.startsWith(`${item}${path.sep}`),
+      );
+    },
+  });
 }
 
 fs.rmSync(out, { recursive: true, force: true });
@@ -40,7 +61,11 @@ fs.rmSync(out, { recursive: true, force: true });
 // ── @turtlelnc/msh：本体的 CLI 与运行时 ─────────────────────────────
 fs.mkdirSync(path.join(out, "msh", "bin"), { recursive: true });
 for (const dir of APP_DIRS) copyDir(dir);
-fs.copyFileSync(path.join(root, "README.md"), path.join(out, "msh", "README.md"));
+copyDir("codexcpp", CODEXCPP_PACKAGE_EXCLUDE);
+fs.copyFileSync(
+  path.join(root, "README.md"),
+  path.join(out, "msh", "README.md"),
+);
 fs.writeFileSync(
   path.join(out, "msh", "bin", "msh.mjs"),
   '#!/usr/bin/env node\nimport { main } from "../cli/src/cli.mjs";\n\nawait main();\n',
@@ -52,7 +77,8 @@ fs.writeFileSync(
     {
       name: "@turtlelnc/msh",
       version,
-      description: "MES-Homework 便携服务器命令行工具（本地服务、隧道、开通码、管理与 MCP）",
+      description:
+        "MES-Homework 便携服务器命令行工具（本地服务、隧道、开通码、管理与 MCP）",
       type: "module",
       bin: { msh: "bin/msh.mjs" },
       engines: { node: ">=24" },
@@ -82,7 +108,10 @@ fs.writeFileSync(
   '#!/usr/bin/env node\nconst { main } = await import("@turtlelnc/msh/cli/src/cli.mjs");\n\nawait main();\n',
   { mode: 0o755 },
 );
-fs.copyFileSync(path.join(root, "README.md"), path.join(out, "mes-homework", "README.md"));
+fs.copyFileSync(
+  path.join(root, "README.md"),
+  path.join(out, "mes-homework", "README.md"),
+);
 fs.writeFileSync(
   path.join(out, "mes-homework", "package.json"),
   `${JSON.stringify(
@@ -91,7 +120,10 @@ fs.writeFileSync(
       version,
       description: "MES-Homework 便携服务器（命令行入口）",
       type: "module",
-      bin: { "mes-homework": "bin/mes-homework.mjs", msh: "bin/mes-homework.mjs" },
+      bin: {
+        "mes-homework": "bin/mes-homework.mjs",
+        msh: "bin/mes-homework.mjs",
+      },
       engines: { node: ">=24" },
       files: ["bin", "README.md"],
       dependencies: { "@turtlelnc/msh": version },
@@ -107,4 +139,6 @@ fs.writeFileSync(
   )}\n`,
 );
 
-process.stdout.write(`已生成 ${out}/msh 与 ${out}/mes-homework（${version}）\n`);
+process.stdout.write(
+  `已生成 ${out}/msh 与 ${out}/mes-homework（${version}）\n`,
+);
